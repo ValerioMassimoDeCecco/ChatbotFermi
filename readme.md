@@ -1,0 +1,1 @@
+Guida di riferimento: https://amerlin.keantex.com/ollama-esempio-di-rag-in-python/
