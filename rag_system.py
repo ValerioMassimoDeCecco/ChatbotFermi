@@ -15,7 +15,7 @@ class RAGSystem:
         self,
         pdf_folder: str = "./pdf_documents",
         db_folder: str = "./vector_db",
-        model_name: str = "gemma3:1b"
+        model_name: str = "gemma3:1b",
         embedding_model: str = "nomic-embed-text"
     ):
         self.pdf_folder = Path(pdf_folder)
