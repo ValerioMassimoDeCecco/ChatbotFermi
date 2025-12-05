@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Chat</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <h2>📁 Documenti</h2>
+            <div id="doc-list">Caricamento...</div>
+            <button id="reload-btn" class="btn">🔄 Ricarica PDF</button>
+            
+            <div class="stats">
+                <h3>📊 Statistiche</h3>
+                <div id="stats">-</div>
+            </div>
+        </aside>
+        
+        <!-- Chat Area -->
+        <main class="chat-area">
+            <header>
+                <h1>🤖 Chat con i tuoi PDF</h1>
+            </header>
+            
+            <div id="messages" class="messages">
+                <div class="message bot">
+                    Ciao! Posso rispondere a domande sui documenti caricati. Cosa vuoi sapere?
+                </div>
+            </div>
+            
+            <form id="chat-form" class="input-area">
+                <input 
+                    type="text" 
+                    id="user-input" 
+                    placeholder="Scrivi la tua domanda..." 
+                    autocomplete="off"
+                    required
+                >
+                <button type="submit" class="btn btn-primary">Invia</button>
+            </form>
+        </main>
+    </div>
+
+    <script>
+        const messagesDiv = document.getElementById('messages');
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const reloadBtn = document.getElementById('reload-btn');
+        const docList = document.getElementById('doc-list');
+        const statsDiv = document.getElementById('stats');
+
+        loadDocuments();
+        loadStats();
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            addMessage(message, 'user');
+            userInput.value = '';
+            
+            const loadingDiv = addMessage('Sto pensando...', 'bot loading');
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                
+                const data = await response.json();
+                loadingDiv.remove();
+                
+                let answer = data.answer;
+                
+                if (data.sources && data.sources.length > 0) {
+                    answer += '\n\n📚 Fonti:';
+                    data.sources.slice(0, 3).forEach(src => {
+                        const filename = src.file.split('/').pop();
+                        answer += `\n• ${filename} (pag. ${src.page})`;
+                    });
+                }
+                
+                addMessage(answer, 'bot');
+                
+            } catch (error) {
+                loadingDiv.remove();
+                addMessage('❌ Errore di connessione', 'bot error');
+            }
+        });
+
+        reloadBtn.addEventListener('click', async () => {
+            reloadBtn.disabled = true;
+            reloadBtn.textContent = '⏳ Caricamento...';
+            
+            try {
+                const response = await fetch('/reload', { method: 'POST' });
+                const data = await response.json();
+                
+                addMessage(`✅ ${data.message}`, 'bot');
+                loadDocuments();
+                loadStats();
+                
+            } catch (error) {
+                addMessage('❌ Errore nel ricaricamento', 'bot error');
+            }
+            
+            reloadBtn.disabled = false;
+            reloadBtn.textContent = '🔄 Ricarica PDF';
+        });
+
+        function addMessage(text, type) {
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+            div.textContent = text;
+            messagesDiv.appendChild(div);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            return div;
+        }
+
+        async function loadDocuments() {
+            try {
+                const response = await fetch('/documents');
+                const docs = await response.json();
+                
+                if (docs.length === 0) {
+                    docList.innerHTML = '<p class="empty">Nessun PDF</p>';
+                } else {
+                    docList.innerHTML = docs.map(d => 
+                        `<div class="doc-item">📄 ${d.name}<br><small>${d.size}</small></div>`
+                    ).join('');
+                }
+            } catch (error) {
+                docList.innerHTML = '<p class="error">Errore</p>';
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch('/stats');
+                const stats = await response.json();
+                statsDiv.innerHTML = `
+                    PDF: ${stats.pdf_processati}<br>
+                    Chunks: ${stats.chunks_in_db}<br>
+                    Modello: ${stats.modello}
+                `;
+            } catch (error) {
+                statsDiv.innerHTML = 'Errore';
+            }
+        }
+    </script>
+</body>
+</html>
